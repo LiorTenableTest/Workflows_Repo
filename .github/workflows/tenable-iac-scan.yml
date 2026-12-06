@@ -1,0 +1,62 @@
+# Lives in the CENTRAL repo: <ORG>/tenable-workflows
+# Path: .github/workflows/tenable-iac-scan.yml
+name: Tenable CS IaC Scan (reusable)
+
+on:
+  workflow_call:
+    inputs:
+      path:
+        description: Repo path to scan
+        type: string
+        default: "."
+      fail-on-min-severity:
+        description: Fail the job at or above this severity (information|low|medium|high|critical)
+        type: string
+        default: "high"
+      upload-sarif:
+        description: Push SARIF to GitHub Code Scanning (private repos need GitHub Advanced Security)
+        type: boolean
+        default: false
+    secrets:
+      TENABLE_API_TOKEN:
+        required: true
+
+permissions:
+  contents: read
+
+jobs:
+  tenable-iac-scan:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      security-events: write
+    steps:
+      - name: Checkout caller repo
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0   # full history -> commit info in Tenable results
+
+      - name: Scan IaC with Tenable Cloud Security
+        uses: tenable/cloud-security-actions/iac/scan@v1
+        with:
+          api-token: ${{ secrets.TENABLE_API_TOKEN }}
+          api-url: https://app.tenable.com/
+          path: ${{ inputs.path }}
+          fail-on-min-severity: ${{ inputs.fail-on-min-severity }}
+          output-file-formats: json,sarif
+          output-path: results/
+          logs: true
+
+      - name: Keep scan results
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: tenable-iac-results
+          path: results/
+          if-no-files-found: ignore
+
+      - name: Upload SARIF to Code Scanning
+        if: always() && inputs.upload-sarif
+        uses: github/codeql-action/upload-sarif@v3
+        with:
+          sarif_file: results/results.sarif
