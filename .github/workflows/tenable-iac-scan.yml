@@ -1,5 +1,3 @@
-# Lives in the CENTRAL repo: <ORG>/tenable-workflows
-# Path: .github/workflows/tenable-iac-scan.yml
 name: Tenable CS IaC Scan (reusable)
 
 on:
@@ -14,7 +12,7 @@ on:
         type: string
         default: "high"
       upload-sarif:
-        description: Push SARIF to GitHub Code Scanning (private repos need GitHub Advanced Security)
+        description: Push SARIF to GitHub Code Scanning
         type: boolean
         default: false
     secrets:
@@ -34,7 +32,10 @@ jobs:
       - name: Checkout caller repo
         uses: actions/checkout@v4
         with:
-          fetch-depth: 0   # full history -> commit info in Tenable results
+          fetch-depth: 0
+
+      - name: Create results dir
+        run: mkdir -p results
 
       - name: Scan IaC with Tenable Cloud Security
         uses: tenable/cloud-security-actions/iac/scan@v1
@@ -43,7 +44,7 @@ jobs:
           api-url: https://app.tenable.com/
           path: ${{ inputs.path }}
           fail-on-min-severity: ${{ inputs.fail-on-min-severity }}
-          output-file-formats: json,sarif
+          output-file-formats: json,sarif,md
           output-path: results/
           logs: true
 
